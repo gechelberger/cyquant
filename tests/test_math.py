@@ -153,3 +153,83 @@ def test_hypot():
     h = qmath.hypot(x, y)
     assert h.units == si.millimeters
     assert pytest.approx(1000 * expected) == h.quantity
+
+# ---- 2.0 -------------------------------------------------------------------
+
+from fractions import Fraction
+
+
+def test_constants():
+    assert qmath.pi.get_as(si.degrees) == pytest.approx(180)
+    assert qmath.eta.get_as(si.degrees) == pytest.approx(90)
+    assert qmath.tau.get_as(si.degrees) == pytest.approx(360)
+
+
+def test_atan_value():
+    actual = qmath.atan(1 * si.meters / (1000 * si.millimeters))
+    assert actual.get_as(si.degrees) == pytest.approx(45)
+
+    with pytest.raises(ValueError):
+        qmath.atan(1 * si.meters)
+
+
+def test_sin_cos():
+    s, c = qmath.sin_cos(30 * si.degrees)
+    assert s.quantity == pytest.approx(0.5)
+    assert c.quantity == pytest.approx(math.sqrt(3) / 2)
+
+
+def test_trig_requires_an_angle():
+    for fn in (qmath.sin, qmath.cos, qmath.tan, qmath.sin_cos):
+        with pytest.raises(ValueError):
+            fn(1 * si.meters)
+
+
+@pytest.mark.parametrize("fn", [
+    qmath.sin, qmath.cos, qmath.tan, qmath.sin_cos,
+    qmath.asin, qmath.acos, qmath.atan, qmath.sqrt, qmath.cbrt,
+])
+def test_none_is_a_type_error(fn):
+    with pytest.raises(TypeError):
+        fn(None)
+
+
+def test_binary_none_is_a_type_error():
+    x = 1 * si.meters
+    for fn in (qmath.atan2, qmath.hypot):
+        with pytest.raises(TypeError):
+            fn(None, x)
+        with pytest.raises(TypeError):
+            fn(x, None)
+
+
+def test_hypot_mismatch():
+    with pytest.raises(ValueError):
+        qmath.hypot(1 * si.meters, 1 * si.seconds)
+
+
+def test_sqrt():
+    side = qmath.sqrt(4 * si.meters ** 2)
+    assert side == 2 * si.meters
+
+    root = qmath.sqrt(4 * si.hertz)
+    assert root.quantity == 2
+    assert root.units.s == Fraction(-1, 2)
+
+    with pytest.raises(ValueError):
+        qmath.sqrt(1 * si.meters ** (1 / 12))
+
+
+def test_cbrt():
+    edge = qmath.cbrt(27 * si.liters)
+    assert edge.get_as(si.decimeters) == pytest.approx(3)
+    assert edge.units.m == 1
+
+    edge = qmath.cbrt(-8 * si.meters ** 3)
+    assert edge.quantity == pytest.approx(-2)
+    assert edge.units == si.meters
+
+    assert qmath.cbrt(1 * si.meters).units.m == Fraction(1, 3)
+
+    with pytest.raises(ValueError):
+        qmath.cbrt(1 * si.meters ** (1 / 12))

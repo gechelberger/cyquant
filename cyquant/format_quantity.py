@@ -1,3 +1,8 @@
+"""Human readable strings for scalar quantities.
+
+:func:`show_quantity` normalizes a quantity to SI and renders it with a
+prefixed or derived unit symbol where it knows one.
+"""
 from __future__ import annotations
 import math
 import cyquant
@@ -94,14 +99,10 @@ def show_quantity(quantity: cyquant.quantities.Quantity, show_unit_symbol=True):
 	:return: Number as string (e.g. "23 m") or cyquant.quantities.Quantity
 	:rtype: str_or_class:`cyquant.quantities.Quantity`
 	"""
-	if type(quantity) in {float, int, None}:
+	if not isinstance(quantity, cyquant.quantities.Quantity):
+		# anything that is not a quantity is passed through
 		return quantity
-	try:
-		# if `.units` attr cannot be extracted then
-		# pass quantity through
-		scale = quantity.units.scale
-	except Exception as e:
-		return quantity
+	scale = quantity.units.scale
 
 	dims = ["kg", "m", "s", "k", "a", "mol", "cd"]
 	units = {
@@ -158,7 +159,7 @@ def show_quantity(quantity: cyquant.quantities.Quantity, show_unit_symbol=True):
 		positive_dims = []
 		negative_dims = []
 		for k, v in items:
-			val = k if abs(v) == 1 else f'({k}^{abs(int(v))})'
+			val = k if abs(v) == 1 else f'({k}^{abs(v)})'
 			if v >= 0:
 				positive_dims.append(val)
 			else:
@@ -204,19 +205,15 @@ def show_quantity(quantity: cyquant.quantities.Quantity, show_unit_symbol=True):
 
 			if scale == 1.0:  # no prefix case
 				return f"{q} {u}"
-			else:  # scale not 1.0
-				# If scale is not in kilograms -> use `grams`
+			if exp == 1:  # prefixes only make sense on a bare base unit
 				if dim == "kg":
-					grams_scale = scale * 1000
-					new_prefix = si_prefixes(grams_scale, show_unit_symbol)
-					if show_unit_symbol:
-						return f"{q} {new_prefix}g"
-					else:
-						return f"{q} {new_prefix}grams"
-				elif dim in {"k", "mol", "cd"}:  # don't add prefix
-					return f"{q_times_scale:.3e} {_show_units(dim_str)}"
-				else:
-					return f"{q} {prefix}{u}" if prefix else f"{q_times_scale:.3e} {u}"
+					# If scale is not in kilograms -> use `grams`
+					gram_prefix = _find_prefix(scale * 1000)
+					if gram_prefix is not None:
+						return f"{q} {gram_prefix}{'g' if show_unit_symbol else 'grams'}"
+				elif dim not in {"k", "mol", "cd"} and prefix:
+					return f"{q} {prefix}{u}"
+			return f"{q_times_scale:.3e} {u}"
 
 		elif dims_len > 1:  # multiple dimensions in cyquant quantity
 			q_times_scale = q * scale
@@ -252,35 +249,26 @@ def show_quantity(quantity: cyquant.quantities.Quantity, show_unit_symbol=True):
 		"""
 		return not scale - int(scale) == 0
 
-	prefix = ""
-	exp_greater_than_one = False
-	dim_list = list(dimensions.items())
-	for _, v in dim_list:
-		if v > 1:
-			exp_greater_than_one = True
-	# only add prefix if not base si unit and
-	# doesn't have exponent greater than 1
-	# case: Liters has m^3 and should not have prefix
-	if scale != 1.0 and not exp_greater_than_one:
-		def _is_power_of_ten(num) -> bool:
-			"""Is scale(`num`) base 10?"""
-			if num < 0:
-				return False
-			else:
-				# convert negative exponent scientific notation
-				# numbers into natural numbered exponents so
-				# the algorithm will work
-				num_list = []
-				sci_note_num = f"{num:.3e}"
-				num_list[:0] = sci_note_num
-				if "e" in num_list:
-					num_split = sci_note_num.split('e')
-					exp = abs(int(num_split[1]))
-					num = float(f"{num_split[0]}e{exp}")
-				power = int(math.log(num, 10) + 0.5)
-				return 10 ** power == num
+	def _is_power_of_ten(num) -> bool:
+		"""Is scale(`num`) a power of ten, to four significant figures?"""
+		mantissa, _ = f"{num:.3e}".split("e")
+		return float(mantissa) == 1.0
 
-		if _is_power_of_ten(scale):
-			prefix = si_prefixes(scale, show_unit_symbol)
+	def _find_prefix(scale):
+		"""SI prefix for `scale`: "" for 1, `None` if there isn't one"""
+		if scale == 1.0:
+			return ""
+		if not _is_power_of_ten(scale):
+			return None
+		try:
+			return si_prefixes(scale, show_unit_symbol)
+		except ValueError:
+			return None
+
+	# only a bare base unit takes a prefix
+	# case: Liters has m^3 and should not have prefix
+	prefix = ""
+	if scale != 1.0 and list(dimensions.values()) == [1]:
+		prefix = _find_prefix(scale) or ""
 
 	return _quantity2str(quantity, scale, dimensions, prefix)

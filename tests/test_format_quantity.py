@@ -120,3 +120,30 @@ def test_show_quantity():
 		expected = value[1]
 		error = f"{tested} != Expected Value: {expected} "
 		assert tested == expected, error
+
+
+def test_show_quantity_edge_cases():
+	pounds = SIUnit(0.45359237) * si.kilograms
+	values = [
+		# regression: scales without an SI prefix used to raise ValueError
+		(1 * si.bar, '1.000e+05 Pa'),
+		(1 * pounds, '4.536e-01 kg'),
+		(1 * SIUnit.Unit(1e4, m=1), '1.000e+04 m'),
+		# regression: prefixes were attached to inverted units ("1.0 k[1]/[s]")
+		(1 * si.kilohertz, '1.000e+03 [1]/[s]'),
+		(2 * si.grams ** 2, '2.000e-06 [(kg^2)]'),
+		# fractional exponents
+		(2 * si.meters ** 0.5, '2.0 [(m^1/2)]'),
+		(2 * si.hertz ** 0.5, '2.0 [1]/[(s^1/2)]'),
+	]
+	for quantity, expected in values:
+		assert show_quantity(quantity) == expected
+
+	assert show_quantity(1 * si.kilometers, show_unit_symbol=False) == '1.0 kilometers'
+	assert show_quantity(1 * si.milligrams, show_unit_symbol=False) == '1.0 milligrams'
+
+
+def test_show_quantity_passes_other_values_through():
+	assert show_quantity(5) == 5
+	assert show_quantity(None) is None
+	assert show_quantity("5 m") == "5 m"
