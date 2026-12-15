@@ -37,24 +37,60 @@ or out of range results raise instead of wrapping.
 
 ## Releasing
 
+Releases are published by the `wheels` workflow using PyPI
+[trusted publishing](https://docs.pypi.org/trusted-publishers/). No API token
+is stored anywhere: PyPI is told to trust `.github/workflows/wheels.yml` in
+this repository, and the workflow proves its identity when it uploads.
+
+### One-time setup
+
+1. On PyPI, open the `cyquant` project, then *Settings > Publishing*, and add
+   a GitHub trusted publisher with:
+
+   | field | value |
+   | --- | --- |
+   | Owner | `gechelberger` |
+   | Repository name | `cyquant` |
+   | Workflow name | `wheels.yml` |
+   | Environment name | `pypi` |
+
+2. On GitHub, under *Settings > Environments*, create an environment named
+   `pypi` and add yourself as a required reviewer. Every upload then waits
+   for an approval click.
+
+Renaming the workflow file or the environment breaks the trust relationship
+until the publisher is updated on PyPI.
+
+### Cutting a release
+
 1. Update `CHANGELOG.md`: set the release date on the top entry.
-2. Bump the version, which edits `pyproject.toml` and `cyquant/__init__.py`,
-   commits and tags:
+2. Set the version and tag it. `bump-my-version` edits `pyproject.toml` and
+   `cyquant/__init__.py`, commits and tags:
 
    ```
    bump-my-version bump patch   # or minor / major
    ```
 
-3. Push the commit and the tag. The `wheels` workflow builds the sdist and
-   wheels for Linux, macOS and Windows and attaches them to the run.
-4. Download the artifacts, check them and upload:
+   If the version in the tree is already the one to release, tag it instead:
+   `git tag 2.0.0`. Tags are the bare version number, with no `v`.
+
+3. Push the commit and the tag:
 
    ```
-   twine check dist/*
-   twine upload dist/*
+   git push origin master --tags
    ```
 
-To build and check locally instead:
+4. The `wheels` workflow builds the sdist and the wheels for Linux, macOS and
+   Windows, running the test suite against each wheel. When they all pass,
+   the `publish` job checks that the tag matches the built version and waits
+   for approval; approve it under the run in the *Actions* tab.
+
+A release can not be replaced once it is on PyPI, only yanked. To rehearse,
+run the workflow by hand (*Actions > wheels > Run workflow*): a manual run
+builds and tests everything and attaches the files to the run, but does not
+publish.
+
+### Building locally
 
 ```
 python -m build

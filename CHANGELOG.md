@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-15)
 
 2.0 replaces the floating point dimension exponents with exact ones, fixes
 the bugs found in an audit of 1.0, and modernizes the packaging. It is a
@@ -110,6 +110,15 @@ now stored as a signed 8 bit count of twelfths.
 * Dimensions: `length_t`, `velocity_t`, `mass_flow_t`.
 * Type stubs (`py.typed`), docstrings and embedded signatures throughout.
 * `cyquant.__version__`.
+
+### Packaging and releases
+
+* Packaging metadata lives in `pyproject.toml`; `setup.cfg` and the
+  `release.sh` / `clean.sh` scripts are gone.
+* Wheels for Linux (x86-64 and arm64), macOS and Windows are built by
+  cibuildwheel and tested in CI. 1.x shipped a source distribution only.
+* Releases are published from GitHub Actions through PyPI trusted
+  publishing when a version tag is pushed. No API token is involved.
 
 ## 1.0.0
 
