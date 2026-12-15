@@ -35,7 +35,7 @@ ValueError: incompatible dimensions
 pip install cyquant
 ```
 
-cyquant has no runtime dependencies. It requires Python 3.9 or newer.
+cyquant has no runtime dependencies. It requires Python 3.10 or newer.
 Installing from the source distribution needs a C++ compiler.
 
 ## Units and quantities

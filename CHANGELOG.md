@@ -57,7 +57,7 @@ now stored as a signed 8 bit count of twelfths.
   correct values. `magnetic_flux_t` is unchanged.
 * `si.liters`, `si.milliliters` and `si.microliters` have exact scales (1e-3,
   1e-6, 1e-9). They were off by one unit in the last place.
-* Python 3.9 or newer is required, and building from source needs Cython 3.
+* Python 3.10 or newer is required, and building from source needs Cython 3.
   Generated C++ is no longer checked in or shipped in the sdist.
 
 ### Fixed

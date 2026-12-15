@@ -7,7 +7,7 @@ name = "cyquant"
 version = "2.0.0"
 description = "Fast dimensional analysis and unit tracking, written in Cython"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Greg Echelberger", email = "gechelberger@gmail.com" }]
@@ -19,7 +19,6 @@ classifiers = [
     "Programming Language :: Cython",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
