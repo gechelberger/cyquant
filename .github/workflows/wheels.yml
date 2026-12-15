@@ -1,13 +1,13 @@
 name: wheels
 
 # Builds the sdist and wheels. A manual run stops there. A pushed version tag
-# (2.0.0, 2.1.0 ...) also publishes them to PyPI, through trusted publishing:
+# (v2.0.0, v2.1.0 ...) also publishes them to PyPI, through trusted publishing:
 # there is no API token; PyPI trusts this workflow file in this repository.
 # See CONTRIBUTING.md for the one-time setup.
 
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
 
 permissions:
@@ -68,7 +68,8 @@ jobs:
       - name: Check that the tag matches the built version
         run: |
           ls -l dist
-          test -f "dist/cyquant-${GITHUB_REF_NAME}.tar.gz" || {
+          version="${GITHUB_REF_NAME#v}"
+          test -f "dist/cyquant-${version}.tar.gz" || {
             echo "::error::tag ${GITHUB_REF_NAME} does not match the version in pyproject.toml"
             exit 1
           }

@@ -55,8 +55,8 @@ this repository, and the workflow proves its identity when it uploads.
    | Environment name | `pypi` |
 
 2. On GitHub, under *Settings > Environments*, create an environment named
-   `pypi` and add yourself as a required reviewer. Every upload then waits
-   for an approval click.
+   `pypi`, restrict its deployment tags to `v*`, and add yourself as a
+   required reviewer. Every upload then waits for an approval click.
 
 Renaming the workflow file or the environment breaks the trust relationship
 until the publisher is updated on PyPI.
@@ -72,7 +72,9 @@ until the publisher is updated on PyPI.
    ```
 
    If the version in the tree is already the one to release, tag it instead:
-   `git tag 2.0.0`. Tags are the bare version number, with no `v`.
+   `git tag v2.0.0`. Tags are the version number prefixed with `v`, which is
+   what the workflow trigger and the `pypi` environment's deployment rule
+   (`v*`) both expect.
 
 3. Push the commit and the tag:
 
