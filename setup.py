@@ -1,74 +1,28 @@
-from setuptools import setup
-from setuptools.extension import Extension
+import sys
 
-try:
-    from Cython.Distutils import build_ext
-except ImportError:
-    use_cython = False
-else:
-    use_cython = True
+from setuptools import Extension, setup
 
-package_name = 'cyquant'
-def make_sources(*module_names):
-    file_type = '.pyx' if use_cython else ".cpp"
-    return {
-        package_name + '.' + module_name : package_name + "/" + module_name + file_type
-        for module_name in module_names
-    }
+from Cython.Build import cythonize
 
-sources = make_sources('dimensions', 'quantities', 'util', 'qmath')
+MODULES = ("dimensions", "quantities", "util", "qmath")
+
+# leave debug info out of the binaries; it triples their size
+COMPILE_ARGS = [] if sys.platform == "win32" else ["-g0"]
 
 extensions = [
     Extension(
-        module_name,
-        sources=[source],
-        language='c++',
-        include_dirs=["cyquant/"],
-        libraries=[],
-        extra_compile_args=['-O3'],
+        "cyquant." + name,
+        sources=["cyquant/" + name + ".pyx"],
+        language="c++",
+        extra_compile_args=COMPILE_ARGS,
     )
-    for module_name, source in sources.items()
-]
-
-
-CMDCLASS = {}
-if use_cython:
-    CMDCLASS.update({'build_ext' : build_ext})
-
-INSTALL_REQUIRES = []
-
-TESTS_LIBS = ["pytest", "numpy", "mpmath"]
-DEV_LIBS = ["cython", "bumpversion", "tox"]
-EXTRAS_REQUIRE = {
-    "tests" : TESTS_LIBS,
-    "dev" : TESTS_LIBS + DEV_LIBS
-}
-
-KEYWORDS = ["c-extension", "SI", "units", "quantities", "dimensional analysis"]
-CLASSIFIERS = [
-    "Programming Language :: Python",
-    "License :: OSI Approved :: MIT License",
-    "Topic :: Scientific/Engineering",
-    "Intended Audience :: Developers",
-    "Intended Audience :: Science/Research",
+    for name in MODULES
 ]
 
 setup(
-    name=package_name,
-    author="Greg Echelberger",
-    author_email="gechelberger@gmail.com",
-    url="https://github.com/gechelberger/cyquant",
-    version="1.0.0",
-    description="cython dimensional analysis and unit tracking utility",
-    packages=[package_name],
-    cmdclass=CMDCLASS,
-    setup_requires=["wheel"],
-    extras_require=EXTRAS_REQUIRE,
-    ext_modules=extensions,
-    package_data={
-        package_name: ['*.pyx', '*.pxd', '*.cpp']
-    },
-    keywords=KEYWORDS,
-    classifiers=CLASSIFIERS,
-    zip_safe=False,
+    ext_modules=cythonize(
+        extensions,
+        include_path=["."],
+        compiler_directives={"language_level": "3", "embedsignature": True},
+    ),
 )

@@ -1,1 +1,4 @@
-recursive_include cyquant *.py *.pyx, *.pxd, *.cpp
+include LICENSE README.md CHANGELOG.md CONTRIBUTING.md tox.ini
+recursive-include cyquant *.py *.pyx *.pxd *.pyi py.typed
+recursive-include tests *.py
+global-exclude *.cpp *.c *.so *.pyd __pycache__/*

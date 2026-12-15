@@ -1,6 +1,28 @@
+"""SI units and prefixes.
+
+Prefixes are dimensionless units, so they compose by multiplication::
+
+    >>> from cyquant import si
+    >>> si.kilo * si.watts == si.kilowatts
+    True
+
+Angles are dimensionless (``radians`` is the same unit as ``unity``) and
+temperature has no offset units: there is kelvin, but no celsius.
+
+Unit names are plural.  A unit that is not here is one line away::
+
+    >>> from cyquant import SIUnit
+    >>> inches = SIUnit(0.0254) * si.meters
+    >>> (100 * inches).get_as(si.meters)
+    2.54
+"""
+
 import math
 
 from cyquant.quantities import SIUnit
+
+#:
+pico = SIUnit.Unit(1e-12)
 
 #:
 nano = SIUnit.Unit(1 / 1e9)
@@ -24,7 +46,10 @@ unity = SIUnit.Unit(1)
 deca = SIUnit.Unit(10)
 
 #:
-hecta = SIUnit.Unit(100)
+hecto = SIUnit.Unit(100)
+
+#: deprecated spelling of :data:`hecto`
+hecta = hecto
 
 #:
 kilo = SIUnit.Unit(1000)
@@ -70,6 +95,15 @@ degrees = SIUnit.Unit(math.pi / 180) * radians
 
 #:
 hertz = unity / seconds
+
+#:
+kilohertz = kilo * hertz
+
+#:
+megahertz = mega * hertz
+
+#:
+gigahertz = giga * hertz
 
 #:
 newtons = kilograms * meters / seconds ** 2
@@ -141,19 +175,34 @@ decimeters = deci * meters
 decameters = deca * meters
 
 #:
-hectameters = hecta * meters
+hectometers = hecto * meters
+
+#: deprecated spelling of :data:`hectometers`
+hectameters = hectometers
 
 #:
 kilometers = kilo * meters
 
 #:
-liters = SIUnit.Unit(1000) * centimeters ** 3
+square_meters = meters ** 2
 
 #:
-milliliters = milli * liters
+square_millimeters = millimeters ** 2
 
 #:
-microliters = micro * liters
+cubic_meters = meters ** 3
+
+# Literal scales: 0.1 ** 3 and its multiples are not exactly 1e-3, 1e-6 and
+# 1e-9 in floating point.
+
+#:
+liters = SIUnit.Unit(1e-3, m=3)
+
+#:
+milliliters = SIUnit.Unit(1e-6, m=3)
+
+#:
+microliters = SIUnit.Unit(1e-9, m=3)
 
 #:
 grams = kilograms / kilo
@@ -191,13 +240,13 @@ days = SIUnit.Unit(24) * hours
 #:
 weeks = SIUnit.Unit(7) * days
 
-#:
+#: a 365 day year
 years = SIUnit.Unit(365) * days
 
 #:
 gals = centimeters / seconds ** 2
 
-#:
+#: standard gravity
 g_0 = SIUnit.Unit(9.80665) * meters / seconds ** 2
 
 #:
@@ -214,6 +263,9 @@ megapascals = mega * pascals
 
 #:
 gigapascals = giga * pascals
+
+#:
+bar = SIUnit.Unit(1e5) * pascals
 
 #:
 millijoules = milli * joules
@@ -244,6 +296,9 @@ gigawatts = giga * watts
 
 #:
 terawatts = tera * watts
+
+#:
+microvolts = micro * volts
 
 #:
 millivolts = milli * volts
@@ -278,4 +333,35 @@ kilonewton_meters = kilo * newton_meters
 #:
 meters_per_second = meters / seconds
 
-# etc ...
+#:
+kilometers_per_hour = kilometers / hours
+
+#:
+meters_per_second_squared = meters / seconds ** 2
+
+#:
+milliamperes = milli * amperes
+
+#:
+kilohms = kilo * ohms
+
+#:
+microfarads = micro * farads
+
+#:
+kilograms_per_cubic_meter = kilograms / cubic_meters
+
+#:
+cubic_meters_per_second = cubic_meters / seconds
+
+#:
+liters_per_minute = liters / minutes
+
+#:
+kilograms_per_second = kilograms / seconds
+
+#:
+kilograms_per_mol = kilograms / mols
+
+#:
+grams_per_mol = grams / mols

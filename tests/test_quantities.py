@@ -432,10 +432,10 @@ def test_float_quantity():
     assert float(q3) == 1000
 
 def test_float_py_quantity():
-    x = si.meters.promote(np.array([10]))
+    x = si.meters.promote(np.array(10))
     assert float(x) == 10.0
 
-    x = si.millimeters.promote(np.array([10]))
+    x = si.millimeters.promote(np.array(10))
     assert float(x) == 10.0
 
 def test_int_quantity():
@@ -449,10 +449,10 @@ def test_int_quantity():
 
 
 def test_int_py_quantity():
-    x = si.meters.promote(np.array([10]))
+    x = si.meters.promote(np.array(10))
     assert int(x) == 10
 
-    x = si.millimeters.promote(np.array([10]))
+    x = si.millimeters.promote(np.array(10))
     assert int(x) == 10
 
 def test_truth_quantity():
@@ -470,7 +470,8 @@ def test_truth_quantity():
 def test_truth_py_quantity():
     assert bool(1j * si.meters)
     assert not bool(0j * si.meters)
-    assert not bool(si.meters.promote(np.array([])))
+    assert not bool(si.meters.promote([]))
+    assert bool(si.meters.promote([0]))
 
 def test_abs_quantity():
     q0 = 0 * si.meters
@@ -801,3 +802,350 @@ def test_q_multiplier():
     c = qdot(a, b)
 
     assert c.get_as(si.meters ** 2) == pytest.approx(1 + 4 + 9)
+
+
+# ---- 2.0 -------------------------------------------------------------------
+
+import pickle
+from fractions import Fraction
+
+from cyquant import Dimensions
+
+
+def test_create_quantity_rejects_none():
+    with pytest.raises(TypeError):
+        Quantity(None, si.meters)
+
+    with pytest.raises(TypeError):
+        Quantity(1, None)
+
+    with pytest.raises(TypeError):
+        si.meters.promote(None)
+
+
+def test_quantity_dimensions_property():
+    assert (1 * si.newtons).dimensions == dimensions.force_t
+    assert (1 * si.kilonewtons).dimensions == dimensions.force_t
+
+
+def test_huge_int_quantity():
+    q = 10 ** 400 * si.meters
+    assert q.quantity == 10 ** 400
+    assert (q / 10 ** 399).quantity == 10
+
+
+def test_reflected_quantity_operators():
+    x = 10 * si.meters
+
+    y = 2.5 * x
+    assert y.quantity == 25
+    assert y.units == si.meters
+
+    y = 5 / x
+    assert y.quantity == 0.5
+    assert y.units == ~si.meters
+
+    y = si.seconds * x
+    assert y.quantity == 10
+    assert y.units == si.meters * si.seconds
+
+    y = si.seconds / x
+    assert y.quantity == pytest.approx(0.1)
+    assert y.units == si.seconds / si.meters
+
+    with pytest.raises(ZeroDivisionError):
+        1 / (0 * si.meters)
+
+    with pytest.raises(ZeroDivisionError):
+        x / 0
+
+    with pytest.raises(TypeError):
+        x * None
+
+    with pytest.raises(TypeError):
+        None * x
+
+    with pytest.raises(TypeError):
+        x / None
+
+    with pytest.raises(TypeError):
+        None / x
+
+    with pytest.raises(TypeError):
+        x * "a"
+
+    with pytest.raises(TypeError):
+        x - 1
+
+    with pytest.raises(TypeError):
+        1 - x
+
+    with pytest.raises(TypeError):
+        x + si.meters
+
+
+def test_array_times_quantity_defers_to_quantity():
+    values = np.array([1.0, 2.0, 3.0])
+    x = 2 * si.meters
+
+    for y in (values * x, x * values):
+        assert type(y) is Quantity
+        assert y.units == si.meters
+        assert np.all(y.quantity == values * 2)
+
+    y = values / x
+    assert type(y) is Quantity
+    assert y.units == ~si.meters
+    assert np.all(y.quantity == values / 2)
+
+    y = x / values
+    assert type(y) is Quantity
+    assert np.all(y.quantity == 2 / values)
+
+    a = si.meters.promote(values)
+    y = a * a
+    assert y.units == si.meters ** 2
+    assert np.all(y.quantity == values ** 2)
+
+    y = a + (1 * si.kilometers)
+    assert y.units == si.meters
+    assert np.all(y.quantity == values + 1000)
+
+
+def test_ne_py_quantity():
+    x = si.meters.promote(np.array([1, 2, 3]))
+    y = si.millimeters.promote(np.array([1000, 2000, 3001]))
+
+    assert list(x != y) == [False, False, True]
+    assert list(x == y) == [True, True, False]
+
+    # across dimensions quantities are just unequal
+    z = si.seconds.promote(np.array([1, 2, 3]))
+    assert (x == z) is False
+    assert (x != z) is True
+
+    assert (1 * si.meters != 1 * si.seconds) is True
+    assert (1 * si.meters == 1) is False
+    assert (1 * si.meters != 1) is True
+    assert (1 * si.unity == 1) is False
+
+
+def test_cvt_between_small_units():
+    # regression: 1.x compared unit scales with an absolute tolerance of 1e-9
+    # and returned such quantities unconverted
+    picometers = SIUnit.Unit(1e-12, m=1)
+    q = (1 * si.nanometers).cvt_to(picometers)
+    assert q.units == picometers
+    assert q.quantity == pytest.approx(1000)
+
+    q = 1 * si.meters
+    assert q.cvt_to(si.meters) is q
+
+
+def test_r_approx_is_unit_independent():
+    # regression: 1.x applied a floor of one unit to the magnitude, so the
+    # answer depended on the units of the operands
+    a = 0.5 * si.nanometers
+    b = 1.0 * si.nanometers
+    assert not a.r_approx(b)
+    assert not a.cvt_to(si.meters).r_approx(b.cvt_to(si.meters))
+    assert not a.cvt_to(si.meters).r_approx(b)
+
+    assert (1 * si.meters).r_approx((1 + 1e-10) * si.meters)
+    assert not (1 * si.meters).r_approx((1 + 1e-8) * si.meters)
+    assert (1 * si.meters).r_approx(1.1 * si.meters, rtol=0.1)
+
+    zero = 0 * si.meters
+    assert zero.r_approx(zero)
+    assert not zero.r_approx(1e-300 * si.meters)
+
+    with pytest.raises(ValueError):
+        a.r_approx(1 * si.seconds)
+
+    with pytest.raises(TypeError):
+        a.r_approx(None)
+
+    with pytest.raises(TypeError):
+        a.r_approx(1)
+
+
+def test_approx_array_quantity():
+    x = si.meters.promote(np.array([1.0, 2.0, 3.0]))
+    y = si.millimeters.promote(np.array([1000.0, 2000.0, 3001.0]))
+
+    assert list(x.r_approx(y)) == [True, True, False]
+    assert list(x.r_approx(y, rtol=1e-3)) == [True, True, True]
+    assert list(x.a_approx(y, atol=0.5)) == [True, True, False]
+    assert list(x.q_approx(y, 2 * si.millimeters)) == [True, True, True]
+    assert list(x.q_approx(y, 0.5 * si.millimeters)) == [True, True, False]
+
+
+def test_approx_none_arguments_raise():
+    x = 1 * si.meters
+    with pytest.raises(TypeError):
+        x.a_approx(None)
+    with pytest.raises(TypeError):
+        x.q_approx(None, x)
+    with pytest.raises(TypeError):
+        x.q_approx(x, None)
+    with pytest.raises(TypeError):
+        x.compatible(None)
+    with pytest.raises(TypeError):
+        x.equiv(None)
+    assert x.compatible(2 * si.kilometers)
+    assert not x.compatible(2 * si.seconds)
+    assert x.equiv(1000 * si.millimeters)
+
+
+def test_pow_fractional_quantity():
+    area = 4 * si.meters ** 2
+
+    side = area ** 0.5
+    assert side.quantity == 2
+    assert side.units == si.meters
+
+    side = (4e6 * si.millimeters ** 2) ** 0.5
+    assert side == 2 * si.meters
+    assert side.units == si.millimeters
+
+    volume = 8 * si.meters ** 3
+    for power in (1 / 3, Fraction(1, 3)):
+        edge = volume ** power
+        assert edge.quantity == pytest.approx(2)
+        assert edge.units == si.meters
+
+    asd = (4 * si.volts ** 2 / si.hertz) ** 0.5
+    assert asd.units.s == Fraction(-5, 2)
+    assert (asd * asd).is_of((si.volts ** 2 / si.hertz).dimensions)
+
+    with pytest.raises(ValueError):
+        area ** 0.2
+
+    with pytest.raises(ValueError):
+        (1 * si.meters) ** 0.3333
+
+    with pytest.raises(OverflowError):
+        (1 * si.meters) ** 11
+
+    with pytest.raises(TypeError):
+        area ** None
+
+    with pytest.raises(TypeError):
+        area ** "2"
+
+    with pytest.raises(TypeError):
+        2 ** area
+
+    with pytest.raises(TypeError):
+        pow(area, 2, 3)
+
+    # dimensionless quantities take any power
+    ratio = 32 * si.unity
+    assert (ratio ** 0.2).quantity == pytest.approx(2)
+
+
+def test_pow_quantity_follows_python_semantics():
+    with pytest.raises(ZeroDivisionError):
+        (0 * si.meters) ** -1
+
+    x = (-4 * si.meters ** 2) ** 0.5
+    assert x.units == si.meters
+    assert x.quantity == pytest.approx(2j)
+
+    x = (-2 * si.meters) ** 3
+    assert x.quantity == -8
+
+    x = (-2 * si.meters) ** -2
+    assert x.quantity == 0.25
+
+    # integer payloads keep their type under integer powers
+    x = si.meters.promote(np.array([1, 2, 3])) ** 2
+    assert x.quantity.dtype.kind == "i"
+
+
+def test_pos_quantity():
+    x = 1 * si.meters
+    assert +x == x
+
+
+def test_invert_normalizes_value():
+    x = ~si.seconds.promote(mp.mpf(2))
+    assert x.quantity == mp.mpf(0.5)
+    assert x.units == si.hertz
+
+
+def test_hash_matches_eq():
+    a = 1 * si.meters
+    b = 1000 * si.millimeters
+    c = 1 * si.seconds
+    assert a == b and hash(a) == hash(b)
+    assert len({a, b, c}) == 2
+    assert {a: "x"}[b] == "x"
+
+    with pytest.raises(TypeError):
+        hash(si.meters.promote(np.array([1, 2])))
+
+
+def test_repr_quantity():
+    assert repr(1.5 * si.millimeters) == "Quantity(1.5, SIUnit(0.001, Dimensions(m=1)))"
+    q = 2 * si.kilonewtons
+    assert eval(repr(q)) == q
+    assert eval(repr(q)).units == q.units
+
+
+@pytest.mark.parametrize("value", [1.5, 3, 1 + 2j, mp.mpf(2)])
+def test_pickle_quantity(value):
+    q = value * si.kilonewtons
+    for protocol in range(pickle.HIGHEST_PROTOCOL + 1):
+        out = pickle.loads(pickle.dumps(q, protocol))
+        assert out == q
+        assert out.units == q.units
+        assert type(out.quantity) is type(q.quantity)
+
+
+def test_pickle_array_quantity():
+    q = si.meters.promote(np.array([1.0, 2.0]))
+    out = pickle.loads(pickle.dumps(q))
+    assert out.units == si.meters
+    assert np.all(out.quantity == q.quantity)
+
+
+def test_deepcopy_py_quantity_uses_memo():
+    payload = [1, 2]
+    q = si.meters.promote(payload)
+    a, b = copy.deepcopy((q, payload))
+    assert a.quantity is b
+
+
+def test_container_protocol():
+    x = si.meters.promote(np.array([1, 2, 3]))
+    assert len(x) == 3
+    assert x[0] == 1 * si.meters
+    assert x[1:].units == si.meters
+    assert [q.get_as(si.millimeters) for q in x] == [1000, 2000, 3000]
+
+    scalar = 1 * si.meters
+    with pytest.raises(TypeError):
+        len(scalar)
+    with pytest.raises(TypeError):
+        scalar[0]
+    with pytest.raises(TypeError):
+        iter(scalar)
+
+
+def test_q_multiplier_checks_arguments():
+    qdot = Quantity.multiplier(np.dot)
+    with pytest.raises(TypeError):
+        qdot(np.array([1]), si.meters.promote(np.array([1])))
+    with pytest.raises(TypeError):
+        qdot(None, si.meters.promote(np.array([1])))
+
+
+def test_add_sub_mixed_units_keep_finer_unit():
+    out = 1 * si.kilometers - 1 * si.meters
+    assert out.units == si.meters
+    assert out.quantity == 999
+
+    out = 1 * si.meters + 1 * si.kilometers
+    assert out.units == si.meters
+    assert out.quantity == 1001
